@@ -1,0 +1,412 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>EEZYbotARM MK1</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; touch-action: none; }
+
+  body {
+    background: #0f0f13;
+    color: #fff;
+    font-family: system-ui, sans-serif;
+    height: 100dvh;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    user-select: none;
+  }
+
+  /* ── HEADER ── */
+  header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 10px 16px;
+    background: #1a1a24;
+    border-bottom: 1px solid #2a2a3a;
+    flex-shrink: 0;
+  }
+  header h1 { font-size: 15px; font-weight: 700; letter-spacing: .5px; }
+  header span { font-size: 11px; color: #888; }
+
+  #btn-connect {
+    padding: 7px 16px;
+    border-radius: 20px;
+    border: none;
+    background: #4f46e5;
+    color: #fff;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background .2s;
+  }
+  #btn-connect.connected { background: #16a34a; }
+  #btn-connect:active { opacity: .8; }
+
+  /* ── STATUS ── */
+  #status {
+    text-align: center;
+    font-size: 11px;
+    color: #666;
+    padding: 4px;
+    flex-shrink: 0;
+    background: #1a1a24;
+  }
+
+  /* ── MAIN AREA ── */
+  main {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: space-around;
+    padding: 12px 8px;
+    gap: 12px;
+  }
+
+  /* ── SERVO LABELS ── */
+  .servo-info {
+    display: flex;
+    gap: 12px;
+    justify-content: center;
+    flex-wrap: wrap;
+  }
+  .servo-badge {
+    background: #1a1a24;
+    border: 1px solid #2a2a3a;
+    border-radius: 10px;
+    padding: 5px 12px;
+    font-size: 11px;
+    text-align: center;
+    min-width: 80px;
+  }
+  .servo-badge .label { color: #888; font-size: 10px; }
+  .servo-badge .val { font-weight: 700; font-size: 14px; color: #a78bfa; }
+
+  /* ── JOYSTICKY ── */
+  .joysticks {
+    display: flex;
+    justify-content: space-around;
+    align-items: center;
+    width: 100%;
+    flex: 1;
+    max-height: 260px;
+  }
+
+  .joy-wrap {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 8px;
+  }
+  .joy-label {
+    font-size: 11px;
+    color: #888;
+    text-align: center;
+  }
+
+  canvas.joystick {
+    border-radius: 50%;
+    background: #1a1a24;
+    border: 2px solid #2a2a3a;
+    display: block;
+  }
+
+  /* ── ČELIST BUTTON ── */
+  .bottom-row {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
+    width: 100%;
+  }
+
+  #btn-celist {
+    width: 160px;
+    height: 56px;
+    border-radius: 28px;
+    border: none;
+    background: #1e3a5f;
+    color: #60a5fa;
+    font-size: 15px;
+    font-weight: 700;
+    cursor: pointer;
+    border: 2px solid #2563eb;
+    transition: background .15s, transform .1s;
+    letter-spacing: .5px;
+  }
+  #btn-celist.closed {
+    background: #1e3a5f;
+    border-color: #16a34a;
+    color: #4ade80;
+  }
+  #btn-celist:active { transform: scale(.95); }
+  .celist-label { font-size: 10px; color: #666; }
+
+  /* ── RESET ── */
+  #btn-reset {
+    padding: 7px 20px;
+    border-radius: 16px;
+    border: 1px solid #333;
+    background: #1a1a24;
+    color: #888;
+    font-size: 12px;
+    cursor: pointer;
+  }
+  #btn-reset:active { background: #2a2a3a; }
+</style>
+</head>
+<body>
+
+<header>
+  <div>
+    <h1>🦾 EEZYbotARM MK1</h1>
+    <span>Web Bluetooth Controller</span>
+  </div>
+  <button id="btn-connect" onclick="toggleConnect()">Připojit</button>
+</header>
+
+<div id="status">Nepřipojeno – klikni na Připojit</div>
+
+<main>
+  <!-- Servo hodnoty -->
+  <div class="servo-info">
+    <div class="servo-badge">
+      <div class="label">Základna</div>
+      <div class="val" id="val-q1">90°</div>
+    </div>
+    <div class="servo-badge">
+      <div class="label">Rameno</div>
+      <div class="val" id="val-q2">90°</div>
+    </div>
+    <div class="servo-badge">
+      <div class="label">Loket</div>
+      <div class="val" id="val-q3">90°</div>
+    </div>
+    <div class="servo-badge">
+      <div class="label">Čelist</div>
+      <div class="val" id="val-gr">Otevřeno</div>
+    </div>
+  </div>
+
+  <!-- Joysticky -->
+  <div class="joysticks">
+    <div class="joy-wrap">
+      <canvas class="joystick" id="joy1" width="140" height="140"></canvas>
+      <div class="joy-label">◀ Základna ▶<br>▲ Rameno ▼</div>
+    </div>
+    <div class="joy-wrap">
+      <canvas class="joystick" id="joy2" width="140" height="140"></canvas>
+      <div class="joy-label">◀ Loket ▶</div>
+    </div>
+  </div>
+
+  <!-- Čelist + Reset -->
+  <div class="bottom-row">
+    <button id="btn-celist" onclick="toggleCelist()">ČELIST</button>
+    <div class="celist-label" id="celist-state">Otevřeno</div>
+    <button id="btn-reset" onclick="resetServos()">⟳ Reset na 90°</button>
+  </div>
+</main>
+
+<script>
+// ── BLE konstanty ──────────────────────────────────────────
+const SERVICE_UUID  = '12345678-1234-1234-1234-123456789abc';
+const CHAR_UUID     = 'abcd1234-ab12-ab12-ab12-abcdef123456';
+
+let bleDevice = null, bleChar = null, connected = false;
+
+// ── Stav ──────────────────────────────────────────────────
+const state = { x1: 0, y1: 0, x2: 0, btn: false };
+const pos   = { q1: 90, q2: 90, q3: 90 };
+const SPEED = 3;
+const LIMITS = {
+  q1: [20, 160], q2: [50, 170], q3: [30, 150]
+};
+
+// ── BLE připojení ─────────────────────────────────────────
+async function toggleConnect() {
+  if (connected) { disconnect(); return; }
+  try {
+    setStatus('Hledám EEZYbotARM...');
+    bleDevice = await navigator.bluetooth.requestDevice({
+      filters: [{ name: 'EEZYbotARM' }],
+      optionalServices: [SERVICE_UUID]
+    });
+    bleDevice.addEventListener('gattserverdisconnected', onDisconnected);
+    const server  = await bleDevice.gatt.connect();
+    const service = await server.getPrimaryService(SERVICE_UUID);
+    bleChar = await service.getCharacteristic(CHAR_UUID);
+    connected = true;
+    document.getElementById('btn-connect').textContent = 'Odpojit';
+    document.getElementById('btn-connect').classList.add('connected');
+    setStatus('✅ Připojeno k EEZYbotARM');
+  } catch(e) {
+    setStatus('❌ Chyba: ' + e.message);
+  }
+}
+
+function disconnect() {
+  if (bleDevice && bleDevice.gatt.connected) bleDevice.gatt.disconnect();
+  onDisconnected();
+}
+
+function onDisconnected() {
+  connected = false; bleChar = null;
+  document.getElementById('btn-connect').textContent = 'Připojit';
+  document.getElementById('btn-connect').classList.remove('connected');
+  setStatus('Odpojeno');
+}
+
+function setStatus(msg) {
+  document.getElementById('status').textContent = msg;
+}
+
+// ── Odesílání dat ─────────────────────────────────────────
+async function sendData() {
+  if (!connected || !bleChar) return;
+  const json = JSON.stringify({
+    x1: +state.x1.toFixed(3),
+    y1: +state.y1.toFixed(3),
+    x2: +state.x2.toFixed(3),
+    btn: state.btn ? 1 : 0
+  });
+  try {
+    const enc = new TextEncoder().encode(json);
+    await bleChar.writeValueWithoutResponse(enc);
+  } catch(e) { /* tiché selhání */ }
+}
+
+// ── Joystick canvas ───────────────────────────────────────
+function makeJoystick(canvasId, axisX, axisY) {
+  const c = document.getElementById(canvasId);
+  const ctx = c.getContext('2d');
+  const R = c.width / 2;
+  const KNOB_R = R * 0.28;
+  const DEAD = 0.08;
+  let dragging = false;
+  let kx = R, ky = R;
+
+  function draw() {
+    ctx.clearRect(0, 0, c.width, c.height);
+    // Outer ring
+    ctx.beginPath();
+    ctx.arc(R, R, R - 4, 0, Math.PI * 2);
+    ctx.strokeStyle = '#2a2a3a';
+    ctx.lineWidth = 2;
+    ctx.stroke();
+    // Cross lines
+    ctx.strokeStyle = '#2a2a3a';
+    ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.moveTo(R, 8); ctx.lineTo(R, c.height - 8); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(8, R); ctx.lineTo(c.width - 8, R); ctx.stroke();
+    // Knob shadow
+    ctx.beginPath();
+    ctx.arc(kx, ky, KNOB_R + 4, 0, Math.PI * 2);
+    ctx.fillStyle = 'rgba(79,70,229,0.15)';
+    ctx.fill();
+    // Knob
+    const grad = ctx.createRadialGradient(kx - 4, ky - 4, 2, kx, ky, KNOB_R);
+    grad.addColorStop(0, '#818cf8');
+    grad.addColorStop(1, '#4f46e5');
+    ctx.beginPath();
+    ctx.arc(kx, ky, KNOB_R, 0, Math.PI * 2);
+    ctx.fillStyle = grad;
+    ctx.fill();
+  }
+
+  function getPos(e) {
+    const rect = c.getBoundingClientRect();
+    const touch = e.touches ? e.touches[0] : e;
+    return {
+      x: (touch.clientX - rect.left) * (c.width / rect.width),
+      y: (touch.clientY - rect.top)  * (c.height / rect.height)
+    };
+  }
+
+  function update(x, y) {
+    let dx = x - R, dy = y - R;
+    const dist = Math.sqrt(dx*dx + dy*dy);
+    const maxR = R - KNOB_R - 4;
+    if (dist > maxR) { dx = dx/dist*maxR; dy = dy/dist*maxR; }
+    kx = R + dx; ky = R + dy;
+    let nx = dx / maxR, ny = dy / maxR;
+    if (Math.abs(nx) < DEAD) nx = 0;
+    if (Math.abs(ny) < DEAD) ny = 0;
+    if (axisX) state[axisX] = nx;
+    if (axisY) state[axisY] = ny;
+    draw();
+  }
+
+  function release() {
+    dragging = false;
+    kx = R; ky = R;
+    if (axisX) state[axisX] = 0;
+    if (axisY) state[axisY] = 0;
+    draw();
+  }
+
+  c.addEventListener('touchstart', e => { e.preventDefault(); dragging = true; update(...Object.values(getPos(e))); });
+  c.addEventListener('touchmove',  e => { e.preventDefault(); if(dragging) update(...Object.values(getPos(e))); });
+  c.addEventListener('touchend',   e => { e.preventDefault(); release(); });
+  c.addEventListener('mousedown',  e => { dragging = true; update(...Object.values(getPos(e))); });
+  c.addEventListener('mousemove',  e => { if(dragging) update(...Object.values(getPos(e))); });
+  c.addEventListener('mouseup',    () => release());
+  c.addEventListener('mouseleave', () => { if(dragging) release(); });
+
+  draw();
+}
+
+makeJoystick('joy1', 'x1', 'y1');
+makeJoystick('joy2', 'x2', null);
+
+// ── Čelist ────────────────────────────────────────────────
+function toggleCelist() {
+  state.btn = !state.btn;
+  const btn = document.getElementById('btn-celist');
+  const lbl = document.getElementById('celist-state');
+  const val = document.getElementById('val-gr');
+  if (state.btn) {
+    btn.classList.add('closed');
+    btn.textContent = 'ČELIST ✓';
+    lbl.textContent = 'Sevřeno';
+    val.textContent = 'Sevřeno';
+  } else {
+    btn.classList.remove('closed');
+    btn.textContent = 'ČELIST';
+    lbl.textContent = 'Otevřeno';
+    val.textContent = 'Otevřeno';
+  }
+}
+
+// ── Reset ─────────────────────────────────────────────────
+function resetServos() {
+  state.x1 = 0; state.y1 = 0; state.x2 = 0;
+  state.btn = false;
+  pos.q1 = 90; pos.q2 = 90; pos.q3 = 90;
+  document.getElementById('btn-celist').classList.remove('closed');
+  document.getElementById('btn-celist').textContent = 'ČELIST';
+  document.getElementById('celist-state').textContent = 'Otevřeno';
+  document.getElementById('val-gr').textContent = 'Otevřeno';
+}
+
+// ── Hlavní smyčka (50 Hz) ─────────────────────────────────
+function clamp(v, min, max) { return Math.max(min, Math.min(max, v)); }
+
+setInterval(() => {
+  // Simulace pozic pro zobrazení
+  pos.q1 = clamp(pos.q1 + state.x1 * SPEED, ...LIMITS.q1);
+  pos.q2 = clamp(pos.q2 - state.y1 * SPEED, ...LIMITS.q2);
+  pos.q3 = clamp(pos.q3 + state.x2 * SPEED, ...LIMITS.q3);
+
+  document.getElementById('val-q1').textContent = Math.round(pos.q1) + '°';
+  document.getElementById('val-q2').textContent = Math.round(pos.q2) + '°';
+  document.getElementById('val-q3').textContent = Math.round(pos.q3) + '°';
+
+  sendData();
+}, 20);
+</script>
+</body>
+</html>
